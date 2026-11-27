@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>SIGN ↔ VOICE // Humanoid Sign &amp; Speech Bridge</title>
+  <title>SIGN ↔ VOICE // HUMANOID BRIDGE</title>
+  <!-- Load Google Fonts: Space Grotesk, Inter, and JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <style>
+    /* =========================================================================
+       DARK MONOCHROME BRUTALIST DESIGN TOKENS & BASE RESET
+       ========================================================================= */
     :root {
       --bg: #070707;
       --surface: #111111;
@@ -35,6 +39,7 @@
       color: var(--text);
       font-family: var(--font-body);
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     .shell {
@@ -46,6 +51,9 @@
       gap: 14px;
     }
 
+    /* =========================================================================
+       TOP HEADER BAR & CONTROLS
+       ========================================================================= */
     .topbar {
       display: flex;
       justify-content: space-between;
@@ -67,6 +75,7 @@
       width: 12px;
       height: 12px;
       background: var(--accent);
+      flex-shrink: 0;
     }
 
     .brand h1 {
@@ -104,3 +113,1436 @@
       padding: 10px 13px;
       border: 2px solid var(--accent);
       cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      transition: transform 0.08s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: var(--accent-inv); }
+    .btn-secondary { background: transparent; color: var(--text); border-color: var(--border); }
+    .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+    .btn-small { padding: 6px 10px; font-size: 0.7rem; }
+    .btn-active { background: var(--accent); color: var(--accent-inv); border-color: var(--accent); }
+
+    /* =========================================================================
+       DUAL BIDIRECTIONAL STAGE
+       ========================================================================= */
+    .bridge-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .bridge-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 2px solid var(--border);
+      font-family: var(--font-display);
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      overflow: hidden;
+    }
+
+    video, #camCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    #avatarCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 35%, #1b1b1b 0%, #050505 100%);
+    }
+
+    .overlay-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.88);
+      border: 1px solid var(--accent);
+      padding: 5px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      z-index: 10;
+    }
+
+    .hud-strip {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      background: rgba(10, 10, 10, 0.92);
+      border: 2px solid var(--accent);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .hud-item { display: flex; flex-direction: column; }
+    .hud-label { font-family: var(--font-mono); font-size: 0.62rem; color: var(--muted); }
+    .hud-val { font-family: var(--font-mono); font-size: 1.08rem; font-weight: 700; }
+
+    .card-footer {
+      padding: 12px;
+      border-top: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .input-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .input-row input { flex: 1; min-width: 180px; }
+
+    /* =========================================================================
+       BOTTOM GRID: CONVERSATION LOG & INDEXEDDB TRAINER
+       ========================================================================= */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .log-box {
+      padding: 12px;
+      height: 290px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg);
+    }
+
+    .msg {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .msg.signer { border-left: 4px solid #ffffff; }
+    .msg.speaker { border-right: 4px solid #888888; text-align: right; }
+    .msg-meta { font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted); margin-bottom: 3px; }
+
+    .trainer-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sign-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .sign-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .sign-title { font-family: var(--font-mono); font-weight: 700; font-size: 0.86rem; }
+    .sign-sub { font-size: 0.74rem; color: var(--muted); }
+
+    .dataset-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Non-blocking Status Toast Banner */
+    .toast-banner {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--surface);
+      color: var(--text);
+      border: 2px solid var(--accent);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      z-index: 9999;
+      display: none;
+      max-width: 340px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="square"></span>
+        <h1>SIGN ↔ VOICE // HUMANOID BRIDGE</h1>
+      </div>
+      <div class="top-actions">
+        <select id="languageSelect" title="Spoken &amp; Recognized Language"></select>
+        <button id="initSystemBtn" class="btn btn-primary">1. START CAMERA &amp; AUDIO</button>
+        <button id="testAudioBtn" class="btn btn-secondary">TEST VOICE</button>
+        <button id="micListenBtn" class="btn btn-secondary">2. SPEAK TO SIGN</button>
+      </div>
+    </header>
+
+    <!-- Dual Bidirectional Stage -->
+    <section class="bridge-grid">
+      <!-- Left Card: Sign Language to Spoken Voice -->
+      <div class="card">
+        <div class="card-header">
+          <span>SIGN → SPOKEN VOICE</span>
+          <span id="audioStatus" style="font-family:var(--font-mono); font-size:0.72rem;">AUDIO LOCKED</span>
+        </div>
+        <div class="stage">
+          <video id="webcam" autoplay playsinline muted></video>
+          <canvas id="camCanvas"></canvas>
+          <div id="camBadge" class="overlay-badge">LOADING AI MODELS...</div>
+          <div class="hud-strip">
+            <div class="hud-item">
+              <span class="hud-label">DETECTED SIGN</span>
+              <span id="detectedPhrase" class="hud-val">—</span>
+            </div>
+            <div class="hud-item" style="text-align:right;">
+              <span class="hud-label">CONFIDENCE</span>
+              <span id="confidencePct" class="hud-val">0%</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-footer">
+          <div>Samples save automatically to IndexedDB. Record 15+ samples per sign plus <strong>NEUTRAL (REST)</strong>.</div>
+        </div>
+      </div>
+
+      <!-- Right Card: Voice / Text to Humanoid Sign Avatar -->
+      <div class="card">
+        <div class="card-header">
+          <span>VOICE / TEXT → HUMANOID AVATAR</span>
+          <span id="avatarGlossBadge" style="font-family:var(--font-mono); font-size:0.72rem;">READY</span>
+        </div>
+        <div class="stage">
+          <canvas id="avatarCanvas"></canvas>
+          <div id="voiceBadge" class="overlay-badge">TAP "SPEAK TO SIGN" OR TYPE BELOW</div>
+          <div class="hud-strip">
+            <div class="hud-item">
+              <span class="hud-label">INPUT TEXT / SPEECH</span>
+              <span id="heardText" class="hud-val" style="font-size:0.95rem;">How are you</span>
+            </div>
+            <div class="hud-item" style="text-align:right;">
+              <span class="hud-label">AVATAR SIGN</span>
+              <span id="activeSignToken" class="hud-val">—</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-footer">
+          <div class="input-row">
+            <input type="text" id="textToSignInput" placeholder="Type e.g. How are you" />
+            <button id="translateTextBtn" class="btn btn-primary">SIGN IT</button>
+            <button id="replaySignBtn" class="btn btn-secondary">REPLAY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Conversation Log & IndexedDB Sign Trainer -->
+    <section class="bottom-grid">
+      <!-- Conversation Log -->
+      <div class="card">
+        <div class="card-header">
+          <span>CONVERSATION LOG</span>
+          <button id="clearLogBtn" class="btn btn-small btn-secondary">CLEAR</button>
+        </div>
+        <div id="conversationLog" class="log-box">
+          <div class="msg">
+            <div class="msg-meta">SYSTEM</div>
+            Tap <strong>1. START CAMERA &amp; AUDIO</strong> first. Your recorded signs persist automatically in IndexedDB.
+          </div>
+        </div>
+      </div>
+
+      <!-- Sign Trainer -->
+      <div class="card">
+        <div class="card-header">
+          <span>SIGN TRAINER (INDEXEDDB STORE)</span>
+          <span id="totalSamplesBadge" style="font-family:var(--font-mono); font-size:0.72rem;">0 SAMPLES</span>
+        </div>
+        <div class="trainer-body">
+          <div class="input-row">
+            <input type="text" id="newPhraseInput" placeholder="Add phrase (e.g., HOW ARE YOU)" maxlength="32">
+            <button id="addPhraseBtn" class="btn btn-primary">+ ADD</button>
+          </div>
+          <div id="phraseList" class="sign-list"></div>
+          <div class="dataset-bar">
+            <button id="exportJsonBtn" class="btn btn-small btn-secondary">BACKUP JSON</button>
+            <label class="btn btn-small btn-secondary" style="cursor:pointer;">
+              RESTORE JSON
+              <input type="file" id="importJsonInput" accept=".json" hidden>
+            </label>
+            <button id="resetDataBtn" class="btn btn-small btn-danger">RESET</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Non-blocking Toast Message Box -->
+  <div id="toastBanner" class="toast-banner"></div>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      HandLandmarker,
+      PoseLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2";
+
+    // =========================================================================
+    // 30-LANGUAGE DICTIONARY & LOCALIZED GREETINGS
+    // =========================================================================
+    const LANGUAGES = [
+      { code: "en-US", name: "English (US)", hello: "Hello!", howAreYou: "How are you?" },
+      { code: "en-GB", name: "English (UK)", hello: "Hello!", howAreYou: "How are you?" },
+      { code: "am-ET", name: "Amharic (አማርኛ)", hello: "ሰላም!", howAreYou: "እንዴት ነህ?" },
+      { code: "es-ES", name: "Spanish (Español)", hello: "¡Hola!", howAreYou: "¿Cómo estás?" },
+      { code: "fr-FR", name: "French (Français)", hello: "Bonjour !", howAreYou: "Comment ça va ?" },
+      { code: "de-DE", name: "German (Deutsch)", hello: "Hallo!", howAreYou: "Wie geht es dir?" },
+      { code: "it-IT", name: "Italian (Italiano)", hello: "Ciao!", howAreYou: "Come stai?" },
+      { code: "pt-PT", name: "Portuguese (Português)", hello: "Olá!", howAreYou: "Como estás?" },
+      { code: "ar-SA", name: "Arabic (العربية)", hello: "مرحبا!", howAreYou: "كيف حالك؟" },
+      { code: "zh-CN", name: "Chinese Mandarin (中文)", hello: "你好！", howAreYou: "你好吗？" },
+      { code: "ja-JP", name: "Japanese (日本語)", hello: "こんにちは！", howAreYou: "お元気ですか？" },
+      { code: "ko-KR", name: "Korean (한국어)", hello: "안녕하세요!", howAreYou: "어떻게 지내세요?" },
+      { code: "hi-IN", name: "Hindi (हिन्दी)", hello: "नमस्ते!", howAreYou: "आप कैसे हैं?" },
+      { code: "ru-RU", name: "Russian (Русский)", hello: "Привет!", howAreYou: "Как дела?" },
+      { code: "tr-TR", name: "Turkish (Türkçe)", hello: "Merhaba!", howAreYou: "Nasılsın?" },
+      { code: "sw-KE", name: "Swahili (Kiswahili)", hello: "Hujambo!", howAreYou: "Habari gani?" },
+      { code: "nl-NL", name: "Dutch (Nederlands)", hello: "Hallo!", howAreYou: "Hoe gaat het?" },
+      { code: "sv-SE", name: "Swedish (Svenska)", hello: "Hej!", howAreYou: "Hur mår du?" },
+      { code: "no-NO", name: "Norwegian (Norsk)", hello: "Hei!", howAreYou: "Hvordan har du det?" },
+      { code: "da-DK", name: "Danish (Dansk)", hello: "Hej!", howAreYou: "Hvordan har du det?" },
+      { code: "fi-FI", name: "Finnish (Suomi)", hello: "Hei!", howAreYou: "Mitä kuuluu?" },
+      { code: "pl-PL", name: "Polish (Polski)", hello: "Cześć!", howAreYou: "Jak się masz?" },
+      { code: "el-GR", name: "Greek (Ελληνικά)", hello: "Γεια σου!", howAreYou: "Τι κάνεις;" },
+      { code: "he-IL", name: "Hebrew (עברית)", hello: "שלום!", howAreYou: "מה שלומך?" },
+      { code: "th-TH", name: "Thai (ไทย)", hello: "สวัสดี!", howAreYou: "สบายดีไหม?" },
+      { code: "vi-VN", name: "Vietnamese (Tiếng Việt)", hello: "Xin chào!", howAreYou: "Bạn có khỏe không?" },
+      { code: "id-ID", name: "Indonesian (Bahasa)", hello: "Halo!", howAreYou: "Apa kabar?" },
+      { code: "ms-MY", name: "Malay (Melayu)", hello: "Hai!", howAreYou: "Apa khabar?" },
+      { code: "uk-UA", name: "Ukrainian (Українська)", hello: "Привіт!", howAreYou: "Як справи?" },
+      { code: "ro-RO", name: "Romanian (Română)", hello: "Salut!", howAreYou: "Ce mai faci?" }
+    ];
+
+    // DOM References
+    const languageSelect = document.getElementById("languageSelect");
+    const video = document.getElementById("webcam");
+    const camCanvas = document.getElementById("camCanvas");
+    const camCtx = camCanvas.getContext("2d");
+    const avatarCanvas = document.getElementById("avatarCanvas");
+    const avCtx = avatarCanvas.getContext("2d");
+
+    const initSystemBtn = document.getElementById("initSystemBtn");
+    const testAudioBtn = document.getElementById("testAudioBtn");
+    const micListenBtn = document.getElementById("micListenBtn");
+    const audioStatus = document.getElementById("audioStatus");
+    const camBadge = document.getElementById("camBadge");
+    const voiceBadge = document.getElementById("voiceBadge");
+    const detectedPhraseEl = document.getElementById("detectedPhrase");
+    const confidencePctEl = document.getElementById("confidencePct");
+    const heardTextEl = document.getElementById("heardText");
+    const activeSignTokenEl = document.getElementById("activeSignToken");
+    const avatarGlossBadge = document.getElementById("avatarGlossBadge");
+    const totalSamplesBadge = document.getElementById("totalSamplesBadge");
+
+    const textToSignInput = document.getElementById("textToSignInput");
+    const translateTextBtn = document.getElementById("translateTextBtn");
+    const replaySignBtn = document.getElementById("replaySignBtn");
+    const conversationLog = document.getElementById("conversationLog");
+    const clearLogBtn = document.getElementById("clearLogBtn");
+
+    const newPhraseInput = document.getElementById("newPhraseInput");
+    const addPhraseBtn = document.getElementById("addPhraseBtn");
+    const phraseListEl = document.getElementById("phraseList");
+    const exportJsonBtn = document.getElementById("exportJsonBtn");
+    const importJsonInput = document.getElementById("importJsonInput");
+    const resetDataBtn = document.getElementById("resetDataBtn");
+    const toastBanner = document.getElementById("toastBanner");
+
+    // Non-blocking toast notification helper
+    let toastTimer = null;
+    function showToast(message) {
+      toastBanner.textContent = message;
+      toastBanner.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBanner.style.display = "none";
+      }, 3600);
+    }
+
+    // Populate Language Selector
+    LANGUAGES.forEach((lang) => {
+      const opt = document.createElement("option");
+      opt.value = lang.code;
+      opt.textContent = lang.name;
+      languageSelect.appendChild(opt);
+    });
+
+    function getSelectedLang() {
+      return LANGUAGES.find((l) => l.code === languageSelect.value) || LANGUAGES[0];
+    }
+
+    // =========================================================================
+    // PER-SAMPLE INDEXEDDB STORAGE (HumanoidSignBridgeDB)
+    // =========================================================================
+    const DB_NAME = "HumanoidSignBridgeDB";
+    const SAMPLES_STORE = "samples";
+    const LABELS_STORE = "labels";
+
+    const DEFAULT_LABELS = [
+      "NEUTRAL (REST)",
+      "HOW ARE YOU",
+      "HELLO",
+      "I AM FINE",
+      "THANK YOU",
+      "YES",
+      "NO",
+      "HELP"
+    ];
+
+    let signDataset = Object.fromEntries(DEFAULT_LABELS.map((k) => [k, []]));
+    let dbInstance = null;
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (dbInstance) return resolve(dbInstance);
+        const req = indexedDB.open(DB_NAME, 2);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(SAMPLES_STORE)) {
+            const store = db.createObjectStore(SAMPLES_STORE, { keyPath: "id", autoIncrement: true });
+            store.createIndex("label", "label", { unique: false });
+          }
+          if (!db.objectStoreNames.contains(LABELS_STORE)) {
+            db.createObjectStore(LABELS_STORE, { keyPath: "label" });
+          }
+        };
+        req.onsuccess = () => {
+          dbInstance = req.result;
+          resolve(dbInstance);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function compactSequence(seq) {
+      return seq.map((frame) => frame.map((val) => Math.round(val * 1000) / 1000));
+    }
+
+    async function ensureLabelStored(label) {
+      try {
+        const db = await openDatabase();
+        const tx = db.transaction(LABELS_STORE, "readwrite");
+        tx.objectStore(LABELS_STORE).put({ label });
+      } catch (err) {
+        console.warn("Label store error:", err);
+      }
+    }
+
+    async function appendSampleToDB(label, seq) {
+      const compacted = compactSequence(seq);
+      signDataset[label].push(compacted);
+      updateTotalSampleCount();
+
+      try {
+        const db = await openDatabase();
+        const tx = db.transaction(SAMPLES_STORE, "readwrite");
+        tx.objectStore(SAMPLES_STORE).add({ label, seq: compacted });
+      } catch (err) {
+        showToast("IndexedDB write notice: " + err.message);
+      }
+    }
+
+    async function deleteLabelFromDB(label) {
+      delete signDataset[label];
+      renderPhraseList();
+      updateTotalSampleCount();
+
+      try {
+        const db = await openDatabase();
+        const tx = db.transaction([LABELS_STORE, SAMPLES_STORE], "readwrite");
+        tx.objectStore(LABELS_STORE).delete(label);
+        const idx = tx.objectStore(SAMPLES_STORE).index("label");
+        const cursorReq = idx.openCursor(IDBKeyRange.only(label));
+        cursorReq.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            cursor.delete();
+            cursor.continue();
+          }
+        };
+      } catch (err) {
+        console.warn("Delete label error:", err);
+      }
+    }
+
+    async function clearAllSamplesInDB() {
+      for (const k of Object.keys(signDataset)) signDataset[k] = [];
+      renderPhraseList();
+      updateTotalSampleCount();
+
+      try {
+        const db = await openDatabase();
+        const tx = db.transaction(SAMPLES_STORE, "readwrite");
+        tx.objectStore(SAMPLES_STORE).clear();
+        showToast("All recorded sign samples cleared.");
+      } catch (err) {
+        console.warn("Clear DB error:", err);
+      }
+    }
+
+    async function loadAllFromDB() {
+      try {
+        const db = await openDatabase();
+
+        await new Promise((res) => {
+          const tx = db.transaction(LABELS_STORE, "readonly");
+          const req = tx.objectStore(LABELS_STORE).getAll();
+          req.onsuccess = () => {
+            for (const row of req.result || []) {
+              if (!signDataset[row.label]) signDataset[row.label] = [];
+            }
+            res();
+          };
+          req.onerror = () => res();
+        });
+
+        await new Promise((res) => {
+          const tx = db.transaction(SAMPLES_STORE, "readonly");
+          const req = tx.objectStore(SAMPLES_STORE).getAll();
+          req.onsuccess = () => {
+            for (const item of req.result || []) {
+              if (!signDataset[item.label]) signDataset[item.label] = [];
+              signDataset[item.label].push(item.seq);
+            }
+            res();
+          };
+          req.onerror = () => res();
+        });
+
+        for (const k of Object.keys(signDataset)) {
+          await ensureLabelStored(k);
+        }
+        renderPhraseList();
+        updateTotalSampleCount();
+      } catch (err) {
+        console.warn("IndexedDB load issue:", err);
+      }
+    }
+
+    function updateTotalSampleCount() {
+      let total = 0;
+      for (const arr of Object.values(signDataset)) total += arr.length;
+      totalSamplesBadge.textContent = `${total} SAMPLES`;
+    }
+
+    // =========================================================================
+    // MEDIAPIPE HOLISTIC VISION + MARGIN-GUARDED DTW + WEIGHTED KNN
+    // =========================================================================
+    let handLandmarker = null;
+    let poseLandmarker = null;
+    let cameraActive = false;
+    let lastVideoTime = -1;
+
+    const SEQ_LEN = 12;
+    let sequenceBuffer = [];
+    let recordingLabel = null;
+    let recordingRemaining = 0;
+
+    let stableQueue = [];
+    const REQUIRED_STABLE_FRAMES = 4;
+    const MIN_CONFIDENCE = 0.74;
+    let lastSpokenPhrase = "";
+    let lastSpokenTimestamp = 0;
+
+    let micStream = null;
+    let recognition = null;
+    let isRecognizing = false;
+    let lastAvatarSentence = "How are you";
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[0,17],[17,18],[18,19],[19,20]
+    ];
+
+    // Web Speech TTS Initialization
+    let cachedVoices = [];
+    function refreshVoices() {
+      if ("speechSynthesis" in window) {
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    if ("speechSynthesis" in window) {
+      refreshVoices();
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+
+    function unlockSpeechAudio() {
+      if (!("speechSynthesis" in window)) {
+        audioStatus.textContent = "NO TTS";
+        return;
+      }
+      refreshVoices();
+      const ping = new SpeechSynthesisUtterance(" ");
+      ping.volume = 0.01;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(ping);
+      audioStatus.textContent = "AUDIO READY";
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      refreshVoices();
+      const langObj = getSelectedLang();
+
+      // Pause mic while speaking so it doesn't transcribe its own voice
+      if (isRecognizing && recognition) {
+        try { recognition.abort(); } catch {}
+      }
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = langObj.code;
+      utter.rate = 1.0;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+
+      const prefix = langObj.code.split("-")[0].toLowerCase();
+      const matchedVoice =
+        cachedVoices.find((v) => v.lang.toLowerCase() === langObj.code.toLowerCase()) ||
+        cachedVoices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+      if (matchedVoice) utter.voice = matchedVoice;
+
+      utter.onstart = () => { audioStatus.textContent = "SPEAKING..."; };
+      utter.onend = () => { audioStatus.textContent = "AUDIO READY"; };
+      utter.onerror = () => { audioStatus.textContent = "AUDIO READY"; };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    testAudioBtn.addEventListener("click", () => {
+      unlockSpeechAudio();
+      const lang = getSelectedLang();
+      speakText(lang.howAreYou);
+      appendConversation("signer", `VOICE TEST (${lang.code})`, lang.howAreYou);
+    });
+
+    async function loadVisionModels() {
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm"
+        );
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55
+        });
+        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        });
+        camBadge.textContent = "AI READY — TAP START";
+      } catch (err) {
+        camBadge.textContent = "MODEL ERROR: " + err.message;
+      }
+    }
+
+    // Palm-size-normalized and shoulder-width-anchored holistic vector
+    function extractHolisticVector(handRes, poseRes) {
+      let anchorX = 0.5, anchorY = 0.5, shoulderSpan = 0.25;
+      let bodyVec = new Array(14).fill(0);
+
+      if (poseRes.landmarks && poseRes.landmarks[0]) {
+        const p = poseRes.landmarks[0];
+        const lSh = p[11], rSh = p[12];
+        anchorX = (lSh.x + rSh.x) / 2;
+        anchorY = (lSh.y + rSh.y) / 2;
+        shoulderSpan = Math.max(0.05, Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y));
+        const indices = [0, 11, 12, 13, 14, 15, 16];
+        bodyVec = [];
+        for (const idx of indices) {
+          bodyVec.push((p[idx].x - anchorX) / shoulderSpan, (p[idx].y - anchorY) / shoulderSpan);
+        }
+      }
+
+      const normHand = (lm) => {
+        if (!lm) return new Array(65).fill(0);
+        const wrist = lm[0];
+        const mcp9 = lm[9];
+        const palmScale = Math.max(0.02, Math.hypot(mcp9.x - wrist.x, mcp9.y - wrist.y, mcp9.z - wrist.z));
+        const out = [
+          ((wrist.x - anchorX) / shoulderSpan) * 1.4,
+          ((wrist.y - anchorY) / shoulderSpan) * 1.4
+        ];
+        for (const pt of lm) {
+          out.push(
+            (pt.x - wrist.x) / palmScale,
+            (pt.y - wrist.y) / palmScale,
+            (pt.z - wrist.z) / palmScale
+          );
+        }
+        return out;
+      };
+
+      return [...bodyVec, ...normHand(handRes.landmarks?.[0]), ...normHand(handRes.landmarks?.[1])];
+    }
+
+    function frameDist(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        s += d * d;
+      }
+      return Math.sqrt(s);
+    }
+
+    function dtwDistance(seqA, seqB) {
+      const a = seqA.filter((_, i) => i % 2 === 0);
+      const b = seqB.filter((_, i) => i % 2 === 0);
+      const n = a.length, m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Float32Array(m + 1).fill(Infinity));
+      dp[0][0] = 0;
+      for (let i = 1; i <= n; i++) {
+        for (let j = 1; j <= m; j++) {
+          dp[i][j] = frameDist(a[i - 1], b[j - 1]) + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        }
+      }
+      return dp[n][m] / (n + m);
+    }
+
+    function predictSignSequence(seq, k = 3) {
+      const items = [];
+      for (const [label, samples] of Object.entries(signDataset)) {
+        for (const s of samples) {
+          if (s.length === seq.length) items.push({ label, dist: dtwDistance(seq, s) });
+        }
+      }
+      if (!items.length) return null;
+      items.sort((x, y) => x.dist - y.dist);
+
+      const bestPerClass = {};
+      for (const it of items) {
+        if (bestPerClass[it.label] === undefined || it.dist < bestPerClass[it.label]) {
+          bestPerClass[it.label] = it.dist;
+        }
+      }
+      const sortedClasses = Object.entries(bestPerClass).sort((a, b) => a[1] - b[1]);
+      const bestClassDist = sortedClasses[0][1];
+      const secondClassDist = sortedClasses[1] ? sortedClasses[1][1] : bestClassDist * 2;
+      const marginRatio = (secondClassDist - bestClassDist) / Math.max(0.05, secondClassDist);
+
+      const top = items.slice(0, Math.min(k, items.length));
+      const weights = {};
+      let sumW = 0;
+      for (const it of top) {
+        const w = 1 / (it.dist + 0.01);
+        weights[it.label] = (weights[it.label] || 0) + w;
+        sumW += w;
+      }
+
+      let bestLabel = null, bestScore = 0;
+      for (const [lbl, sc] of Object.entries(weights)) {
+        if (sc > bestScore) { bestScore = sc; bestLabel = lbl; }
+      }
+
+      const rawConf = bestScore / sumW;
+      const adjustedConf = sortedClasses.length > 1 ? rawConf * Math.min(1, 0.75 + marginRatio) : rawConf;
+      return { label: bestLabel, confidence: adjustedConf };
+    }
+
+    function getSpokenPhraseForGloss(gloss) {
+      const lang = getSelectedLang();
+      if (lang.code.startsWith("en")) {
+        const map = {
+          "HOW ARE YOU": "How are you?",
+          "HELLO": "Hello!",
+          "I AM FINE": "I am fine, thank you.",
+          "THANK YOU": "Thank you!",
+          "YES": "Yes.",
+          "NO": "No.",
+          "HELP": "Please help me!"
+        };
+        return map[gloss] || gloss.toLowerCase();
+      }
+      if (gloss === "HOW ARE YOU") return lang.howAreYou;
+      if (gloss === "HELLO") return lang.hello;
+      return gloss.toLowerCase();
+    }
+
+    function processSignPrediction(pred) {
+      if (!pred) return;
+      const pct = Math.round(pred.confidence * 100);
+      confidencePctEl.textContent = `${pct}%`;
+
+      if (pred.confidence < MIN_CONFIDENCE) {
+        detectedPhraseEl.textContent = "UNCERTAIN";
+        stableQueue = [];
+        return;
+      }
+
+      detectedPhraseEl.textContent = pred.label;
+      stableQueue.push(pred.label);
+      if (stableQueue.length > REQUIRED_STABLE_FRAMES) stableQueue.shift();
+
+      const confirmed =
+        stableQueue.length === REQUIRED_STABLE_FRAMES &&
+        stableQueue.every((v) => v === pred.label);
+
+      if (confirmed && !pred.label.startsWith("NEUTRAL")) {
+        const now = Date.now();
+        if (pred.label !== lastSpokenPhrase || now - lastSpokenTimestamp > 1500) {
+          lastSpokenPhrase = pred.label;
+          lastSpokenTimestamp = now;
+          const phraseToSpeak = getSpokenPhraseForGloss(pred.label);
+          speakText(phraseToSpeak);
+          appendConversation("signer", `SIGN [${pred.label}] → VOICE`, phraseToSpeak);
+        }
+      }
+    }
+
+    // =========================================================================
+    // HUMANOID ROBOT AVATAR (TWO-BONE ANALYTICAL IK + SMOOTH DAMPING)
+    // =========================================================================
+    const ROBOT_POSES = {
+      "HELLO": [
+        { rx: 0.69, ry: 0.23, lx: 0.29, ly: 0.76, fingers: [1,1,1,1,1], wave: -0.2, headTilt: -0.08, brow: 0.3 },
+        { rx: 0.76, ry: 0.20, lx: 0.29, ly: 0.76, fingers: [1,1,1,1,1], wave: 0.25, headTilt: 0.08, brow: 0.3 },
+        { rx: 0.69, ry: 0.23, lx: 0.29, ly: 0.76, fingers: [1,1,1,1,1], wave: -0.1, headTilt: 0, brow: 0.2 }
+      ],
+      "HOW ARE YOU": [
+        { rx: 0.56, ry: 0.58, lx: 0.44, ly: 0.58, fingers: [0.35,0.35,0.35,0.35,0.35], wave: 0, headTilt: 0.06, brow: 0.7 },
+        { rx: 0.61, ry: 0.51, lx: 0.39, ly: 0.51, fingers: [0.85,0.85,0.85,0.85,0.85], wave: 0.12, headTilt: 0.1, brow: 0.8 },
+        { rx: 0.54, ry: 0.45, lx: 0.31, ly: 0.76, fingers: [0.1,1,0.1,0.1,0.1], wave: 0, headTilt: 0.05, brow: 0.75 }
+      ],
+      "HOW": [
+        { rx: 0.56, ry: 0.58, lx: 0.44, ly: 0.58, fingers: [0.35,0.35,0.35,0.35,0.35], wave: 0, headTilt: 0.05, brow: 0.75 },
+        { rx: 0.61, ry: 0.51, lx: 0.39, ly: 0.51, fingers: [0.85,0.85,0.85,0.85,0.85], wave: 0.1, headTilt: 0.08, brow: 0.75 }
+      ],
+      "YOU": [
+        { rx: 0.55, ry: 0.47, lx: 0.30, ly: 0.76, fingers: [0.1,1,0.1,0.1,0.1], wave: 0, headTilt: 0, brow: 0.5 }
+      ],
+      "THANK YOU": [
+        { rx: 0.52, ry: 0.33, lx: 0.30, ly: 0.76, fingers: [1,1,1,1,1], wave: 0, headTilt: 0.04, brow: 0.2 },
+        { rx: 0.60, ry: 0.52, lx: 0.30, ly: 0.76, fingers: [1,1,1,1,1], wave: 0.1, headTilt: 0, brow: 0.2 }
+      ],
+      "YES": [
+        { rx: 0.64, ry: 0.39, lx: 0.30, ly: 0.76, fingers: [0.2,0.1,0.1,0.1,0.1], wave: -0.15, headTilt: -0.05, brow: 0.3 },
+        { rx: 0.64, ry: 0.52, lx: 0.30, ly: 0.76, fingers: [0.2,0.1,0.1,0.1,0.1], wave: 0.25, headTilt: 0.08, brow: 0.3 }
+      ],
+      "NO": [
+        { rx: 0.64, ry: 0.44, lx: 0.30, ly: 0.76, fingers: [0.6,0.9,0.9,0.1,0.1], wave: 0, headTilt: -0.08, brow: -0.3 },
+        { rx: 0.64, ry: 0.44, lx: 0.30, ly: 0.76, fingers: [0.3,0.35,0.35,0.1,0.1], wave: 0, headTilt: 0.08, brow: -0.3 }
+      ],
+      "HELP": [
+        { rx: 0.54, ry: 0.62, lx: 0.46, ly: 0.64, fingers: [1,0.2,0.2,0.2,0.2], wave: 0, headTilt: 0, brow: 0.6 },
+        { rx: 0.54, ry: 0.45, lx: 0.46, ly: 0.47, fingers: [1,0.2,0.2,0.2,0.2], wave: 0, headTilt: 0, brow: 0.6 }
+      ]
+    };
+
+    const ALPHABET_SHAPES = {
+      A: [0.9,0.1,0.1,0.1,0.1], B: [0.2,1,1,1,1], C: [0.6,0.6,0.6,0.6,0.6],
+      D: [0.4,1,0.3,0.3,0.3], E: [0.2,0.2,0.2,0.2,0.2], F: [0.4,0.4,1,1,1],
+      G: [0.8,0.9,0.1,0.1,0.1], H: [0.5,0.9,0.9,0.1,0.1], I: [0.2,0.1,0.1,0.1,1],
+      J: [0.2,0.1,0.1,0.1,0.9], K: [0.7,1,0.9,0.1,0.1], L: [1,1,0.1,0.1,0.1],
+      M: [0.2,0.3,0.3,0.3,0.1], N: [0.2,0.3,0.3,0.1,0.1], O: [0.5,0.5,0.5,0.5,0.5],
+      P: [0.6,0.9,0.7,0.1,0.1], Q: [0.8,0.8,0.1,0.1,0.1], R: [0.2,1,0.95,0.1,0.1],
+      S: [0.3,0.1,0.1,0.1,0.1], T: [0.4,0.3,0.1,0.1,0.1], U: [0.2,1,1,0.1,0.1],
+      V: [0.2,1,1,0.1,0.1], W: [0.2,1,1,1,0.1], X: [0.2,0.6,0.1,0.1,0.1],
+      Y: [1,0.1,0.1,0.1,1], Z: [0.3,1,0.1,0.1,0.1]
+    };
+
+    let robotCur = { rx: 0.69, ry: 0.76, lx: 0.31, ly: 0.76, fingers: [0.6,0.6,0.6,0.6,0.6], wave: 0, headTilt: 0, brow: 0 };
+    let robotTgt = { ...robotCur };
+    let robotQueue = [];
+    let robotStepFrames = 0;
+
+    function enqueueAvatarSentence(text) {
+      lastAvatarSentence = text;
+      heardTextEl.textContent = text;
+      const clean = text.toUpperCase().replace(/[^A-Z\s]/g, "").trim();
+      if (!clean) return;
+
+      robotQueue = [];
+      if (ROBOT_POSES[clean]) {
+        ROBOT_POSES[clean].forEach((p) => robotQueue.push({ token: clean, pose: p, frames: 24 }));
+      } else {
+        for (const word of clean.split(/\s+/)) {
+          if (ROBOT_POSES[word]) {
+            ROBOT_POSES[word].forEach((p) => robotQueue.push({ token: word, pose: p, frames: 20 }));
+          } else {
+            for (const ch of word) {
+              robotQueue.push({
+                token: `${word} [${ch}]`,
+                pose: { rx: 0.64, ry: 0.43, lx: 0.31, ly: 0.76, fingers: ALPHABET_SHAPES[ch] || [0.5,0.5,0.5,0.5,0.5], wave: 0, headTilt: 0, brow: 0.2 },
+                frames: 15
+              });
+            }
+          }
+        }
+      }
+      robotQueue.push({
+        token: "STANDBY",
+        pose: { rx: 0.69, ry: 0.76, lx: 0.31, ly: 0.76, fingers: [0.6,0.6,0.6,0.6,0.6], wave: 0, headTilt: 0, brow: 0 },
+        frames: 16
+      });
+    }
+
+    // Two-bone analytical inverse kinematics (IK) for elbow positioning
+    function solveElbow(sx, sy, hx, hy, l1, l2, bendDir) {
+      const dx = hx - sx;
+      const dy = hy - sy;
+      const dist = Math.max(10, Math.min(l1 + l2 - 1, Math.hypot(dx, dy)));
+      const baseAngle = Math.atan2(dy, dx);
+      const cosA = Math.max(-1, Math.min(1, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)));
+      const elbowAngle = baseAngle + bendDir * Math.acos(cosA);
+      return {
+        ex: sx + Math.cos(elbowAngle) * l1,
+        ey: sy + Math.sin(elbowAngle) * l1
+      };
+    }
+
+    function drawJointSphere(ctx, x, y, r = 6) {
+      ctx.fillStyle = "#0e0e0e";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawHumanoidLoop() {
+      if (avatarCanvas.width !== avatarCanvas.clientWidth || avatarCanvas.height !== avatarCanvas.clientHeight) {
+        avatarCanvas.width = avatarCanvas.clientWidth;
+        avatarCanvas.height = avatarCanvas.clientHeight;
+      }
+
+      const w = avatarCanvas.width;
+      const h = avatarCanvas.height;
+      if (w === 0 || h === 0) {
+        requestAnimationFrame(drawHumanoidLoop);
+        return;
+      }
+      avCtx.clearRect(0, 0, w, h);
+
+      if (robotQueue.length > 0) {
+        const step = robotQueue[0];
+        robotTgt = step.pose;
+        activeSignTokenEl.textContent = step.token;
+        avatarGlossBadge.textContent = "ACTUATING";
+        robotStepFrames++;
+        if (robotStepFrames >= step.frames) {
+          robotStepFrames = 0;
+          robotQueue.shift();
+        }
+      } else {
+        avatarGlossBadge.textContent = "STANDBY";
+      }
+
+      // Smooth exponential joint damping
+      const damp = (a, b, k) => a + (b - a) * k;
+      robotCur.rx = damp(robotCur.rx, robotTgt.rx, 0.14);
+      robotCur.ry = damp(robotCur.ry, robotTgt.ry, 0.14);
+      robotCur.lx = damp(robotCur.lx, robotTgt.lx, 0.14);
+      robotCur.ly = damp(robotCur.ly, robotTgt.ly, 0.14);
+      robotCur.wave = damp(robotCur.wave, robotTgt.wave, 0.14);
+      robotCur.headTilt = damp(robotCur.headTilt, robotTgt.headTilt, 0.14);
+      robotCur.brow = damp(robotCur.brow, robotTgt.brow, 0.14);
+      for (let i = 0; i < 5; i++) {
+        robotCur.fingers[i] = damp(robotCur.fingers[i], robotTgt.fingers[i], 0.18);
+      }
+
+      const cx = w * 0.5;
+      const headY = h * 0.22;
+      const headR = Math.min(w, h) * 0.088;
+      const shoulderY = h * 0.43;
+      const shoulderHalf = w * 0.18;
+
+      // Subtle robotic grid backdrop
+      avCtx.strokeStyle = "rgba(255,255,255,0.04)";
+      avCtx.lineWidth = 1;
+      for (let gx = 40; gx < w; gx += 40) {
+        avCtx.beginPath(); avCtx.moveTo(gx, 0); avCtx.lineTo(gx, h); avCtx.stroke();
+      }
+
+      // Neck column & collar joints
+      avCtx.fillStyle = "#1b1b1b";
+      avCtx.strokeStyle = "#9e9e9e";
+      avCtx.lineWidth = 2;
+      avCtx.fillRect(cx - headR * 0.35, headY + headR * 0.72, headR * 0.7, shoulderY - headY);
+      avCtx.strokeRect(cx - headR * 0.35, headY + headR * 0.72, headR * 0.7, shoulderY - headY);
+
+      // Armored Humanoid Chest Chassis
+      avCtx.fillStyle = "#171717";
+      avCtx.strokeStyle = "#d0d0d0";
+      avCtx.lineWidth = 2.5;
+      avCtx.beginPath();
+      avCtx.moveTo(cx - shoulderHalf, shoulderY);
+      avCtx.lineTo(cx + shoulderHalf, shoulderY);
+      avCtx.lineTo(cx + shoulderHalf * 0.72, h * 0.88);
+      avCtx.lineTo(cx - shoulderHalf * 0.72, h * 0.88);
+      avCtx.closePath();
+      avCtx.fill();
+      avCtx.stroke();
+
+      // Chest core indicator
+      avCtx.strokeStyle = "#666666";
+      avCtx.strokeRect(cx - shoulderHalf * 0.4, shoulderY + h * 0.08, shoulderHalf * 0.8, h * 0.24);
+
+      // Humanoid Head + Visor/Expressive Eyes
+      avCtx.save();
+      avCtx.translate(cx, headY);
+      avCtx.rotate(robotCur.headTilt);
+
+      avCtx.fillStyle = "#202020";
+      avCtx.strokeStyle = "#ffffff";
+      avCtx.lineWidth = 2.5;
+      avCtx.beginPath();
+      avCtx.roundRect(-headR * 0.82, -headR * 0.95, headR * 1.64, headR * 1.9, headR * 0.45);
+      avCtx.fill();
+      avCtx.stroke();
+
+      const eyeX = headR * 0.34;
+      const eyeY = -headR * 0.1;
+      const browY = eyeY - headR * (0.25 + robotCur.brow * 0.16);
+
+      avCtx.fillStyle = "#ffffff";
+      avCtx.beginPath();
+      avCtx.arc(-eyeX, eyeY, headR * 0.1, 0, Math.PI * 2);
+      avCtx.arc(eyeX, eyeY, headR * 0.1, 0, Math.PI * 2);
+      avCtx.fill();
+
+      avCtx.strokeStyle = "#ffffff";
+      avCtx.lineWidth = 2;
+      avCtx.beginPath();
+      avCtx.moveTo(-eyeX - headR * 0.16, browY);
+      avCtx.lineTo(-eyeX + headR * 0.16, browY - robotCur.brow * 2.5);
+      avCtx.moveTo(eyeX - headR * 0.16, browY - robotCur.brow * 2.5);
+      avCtx.lineTo(eyeX + headR * 0.16, browY);
+      avCtx.stroke();
+
+      // Speaker grill mouth line
+      avCtx.beginPath();
+      avCtx.moveTo(-headR * 0.26, headR * 0.45);
+      avCtx.lineTo(headR * 0.26, headR * 0.45);
+      avCtx.stroke();
+      avCtx.restore();
+
+      // Right & Left Articulated Limbs via Two-Bone IK
+      const rSx = cx + shoulderHalf, rSy = shoulderY;
+      const rHx = w * robotCur.rx, rHy = h * robotCur.ry;
+      const upperLen = Math.min(w, h) * 0.24;
+      const foreLen = Math.min(w, h) * 0.23;
+      const rElbow = solveElbow(rSx, rSy, rHx, rHy, upperLen, foreLen, 1);
+
+      drawHumanoidArm(rSx, rSy, rElbow.ex, rElbow.ey, rHx, rHy, robotCur.fingers, robotCur.wave, true);
+
+      const lSx = cx - shoulderHalf, lSy = shoulderY;
+      const lHx = w * robotCur.lx, lHy = h * robotCur.ly;
+      const lElbow = solveElbow(lSx, lSy, lHx, lHy, upperLen, foreLen, -1);
+
+      drawHumanoidArm(lSx, lSy, lElbow.ex, lElbow.ey, lHx, lHy, [0.55,0.55,0.55,0.55,0.55], 0, false);
+
+      requestAnimationFrame(drawHumanoidLoop);
+    }
+
+    function drawHumanoidArm(sx, sy, ex, ey, hx, hy, fingers, tilt, isRight) {
+      avCtx.strokeStyle = "#e6e6e6";
+      avCtx.lineWidth = 9;
+      avCtx.lineCap = "round";
+      avCtx.beginPath();
+      avCtx.moveTo(sx, sy);
+      avCtx.lineTo(ex, ey);
+      avCtx.lineTo(hx, hy);
+      avCtx.stroke();
+
+      drawJointSphere(avCtx, sx, sy, 7);
+      drawJointSphere(avCtx, ex, ey, 6);
+      drawJointSphere(avCtx, hx, hy, 6.5);
+
+      const angles = isRight ? [-2.45, -1.95, -1.57, -1.2, -0.88] : [-0.68, -1.2, -1.57, -1.95, -2.25];
+      avCtx.strokeStyle = "#ffffff";
+      avCtx.lineWidth = 3;
+      for (let i = 0; i < 5; i++) {
+        const len = 11 + fingers[i] * 24;
+        const ang = angles[i] + tilt;
+        const midX = hx + Math.cos(ang) * (len * 0.55);
+        const midY = hy + Math.sin(ang) * (len * 0.55);
+        const tipX = hx + Math.cos(ang) * len;
+        const tipY = hy + Math.sin(ang) * len;
+
+        avCtx.beginPath();
+        avCtx.moveTo(hx, hy);
+        avCtx.lineTo(tipX, tipY);
+        avCtx.stroke();
+
+        avCtx.fillStyle = "#ffffff";
+        avCtx.beginPath();
+        avCtx.arc(midX, midY, 2, 0, Math.PI * 2);
+        avCtx.arc(tipX, tipY, 2.3, 0, Math.PI * 2);
+        avCtx.fill();
+      }
+    }
+
+    // =========================================================================
+    // CAMERA, SINGLE-SHOT MIC & TRAINER CONTROLS
+    // =========================================================================
+    initSystemBtn.addEventListener("click", async () => {
+      unlockSpeechAudio();
+      if (!handLandmarker || !poseLandmarker) {
+        showToast("AI vision models are still loading, please wait a moment.");
+        return;
+      }
+      if (cameraActive) return;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.addEventListener("loadeddata", () => {
+          cameraActive = true;
+          initSystemBtn.textContent = "1. ACTIVE";
+          camBadge.textContent = "FAST TRACKING ACTIVE";
+          visionLoop();
+        });
+      } catch {
+        camBadge.textContent = "CAMERA BLOCKED — CHECK PERMISSIONS";
+        showToast("Camera permission blocked or unavailable in this preview frame.");
+      }
+    });
+
+    async function visionLoop() {
+      if (!cameraActive) return;
+      if (camCanvas.width !== video.videoWidth) {
+        camCanvas.width = video.videoWidth;
+        camCanvas.height = video.videoHeight;
+      }
+
+      const now = performance.now();
+      if (lastVideoTime !== video.currentTime) {
+        lastVideoTime = video.currentTime;
+        const handRes = handLandmarker.detectForVideo(video, now);
+        const poseRes = poseLandmarker.detectForVideo(video, now);
+
+        camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+        if (handRes.landmarks) {
+          camCtx.strokeStyle = "#ffffff";
+          camCtx.fillStyle = "#ffffff";
+          camCtx.lineWidth = 3;
+          for (const lm of handRes.landmarks) {
+            for (const [a, b] of HAND_CONNECTIONS) {
+              camCtx.beginPath();
+              camCtx.moveTo(lm[a].x * camCanvas.width, lm[a].y * camCanvas.height);
+              camCtx.lineTo(lm[b].x * camCanvas.width, lm[b].y * camCanvas.height);
+              camCtx.stroke();
+            }
+            for (const pt of lm) {
+              camCtx.beginPath();
+              camCtx.arc(pt.x * camCanvas.width, pt.y * camCanvas.height, 4, 0, Math.PI * 2);
+              camCtx.fill();
+            }
+          }
+        }
+
+        if (handRes.landmarks && handRes.landmarks.length > 0) {
+          sequenceBuffer.push(extractHolisticVector(handRes, poseRes));
+          if (sequenceBuffer.length > SEQ_LEN) sequenceBuffer.shift();
+
+          if (sequenceBuffer.length === SEQ_LEN) {
+            if (recordingLabel && recordingRemaining > 0) {
+              await appendSampleToDB(recordingLabel, sequenceBuffer);
+              recordingRemaining--;
+              camBadge.textContent = `REC "${recordingLabel}" (${recordingRemaining})`;
+              if (recordingRemaining === 0) {
+                recordingLabel = null;
+                camBadge.textContent = "FAST TRACKING ACTIVE";
+                renderPhraseList();
+              }
+            } else {
+              processSignPrediction(predictSignSequence(sequenceBuffer));
+            }
+          }
+        } else {
+          sequenceBuffer = [];
+          detectedPhraseEl.textContent = "NO HAND";
+          confidencePctEl.textContent = "0%";
+        }
+      }
+      requestAnimationFrame(visionLoop);
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    async function ensureMicPermissionOnce() {
+      if (micStream) return true;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        return true;
+      } catch {
+        voiceBadge.textContent = "MIC PERMISSION DENIED";
+        return false;
+      }
+    }
+
+    micListenBtn.addEventListener("click", async () => {
+      unlockSpeechAudio();
+      if (!SpeechRec) {
+        showToast("Speech recognition unavailable in this frame. Type below to animate signs.");
+        return;
+      }
+
+      if (isRecognizing && recognition) {
+        try { recognition.abort(); } catch {}
+        isRecognizing = false;
+        micListenBtn.textContent = "2. SPEAK TO SIGN";
+        micListenBtn.classList.remove("btn-active");
+        voiceBadge.textContent = "STOPPED";
+        return;
+      }
+
+      const ok = await ensureMicPermissionOnce();
+      if (!ok) return;
+
+      recognition = new SpeechRec();
+      recognition.lang = getSelectedLang().code;
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      isRecognizing = true;
+      micListenBtn.textContent = "LISTENING NOW...";
+      micListenBtn.classList.add("btn-active");
+      voiceBadge.textContent = "SPEAK NOW...";
+
+      recognition.onresult = (event) => {
+        const spoken = event.results[0][0].transcript;
+        voiceBadge.textContent = "CONVERTED TO SIGN";
+        enqueueAvatarSentence(spoken);
+        appendConversation("speaker", "VOICE → HUMANOID AVATAR", spoken);
+      };
+
+      recognition.onerror = (e) => {
+        voiceBadge.textContent = "MIC: " + e.error;
+      };
+
+      recognition.onend = () => {
+        isRecognizing = false;
+        micListenBtn.textContent = "2. SPEAK TO SIGN";
+        micListenBtn.classList.remove("btn-active");
+        if (voiceBadge.textContent === "SPEAK NOW...") {
+          voiceBadge.textContent = "TAP SPEAK TO SIGN AGAIN";
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        isRecognizing = false;
+        micListenBtn.textContent = "2. SPEAK TO SIGN";
+        micListenBtn.classList.remove("btn-active");
+      }
+    });
+
+    translateTextBtn.addEventListener("click", () => {
+      unlockSpeechAudio();
+      const val = textToSignInput.value.trim();
+      if (!val) return;
+      enqueueAvatarSentence(val);
+      appendConversation("speaker", "TEXT → HUMANOID AVATAR", val);
+      textToSignInput.value = "";
+    });
+
+    textToSignInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") translateTextBtn.click();
+    });
+
+    replaySignBtn.addEventListener("click", () => enqueueAvatarSentence(lastAvatarSentence));
+
+    function appendConversation(role, tag, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      div.innerHTML = `<div class="msg-meta">${tag} • ${time}</div><div>${text}</div>`;
+      conversationLog.appendChild(div);
+      conversationLog.scrollTop = conversationLog.scrollHeight;
+    }
+
+    clearLogBtn.addEventListener("click", () => { conversationLog.innerHTML = ""; });
+
+    function renderPhraseList() {
+      phraseListEl.innerHTML = "";
+      for (const [label, seqs] of Object.entries(signDataset)) {
+        const row = document.createElement("div");
+        row.className = "sign-row";
+        row.innerHTML = `
+          <div>
+            <div class="sign-title">${label}</div>
+            <div class="sign-sub">${seqs.length} samples in IndexedDB</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary btn-small rec-btn">REC +15</button>
+            <button class="btn btn-danger btn-small del-btn">X</button>
+          </div>
+        `;
+        row.querySelector(".rec-btn").addEventListener("click", () => {
+          if (!cameraActive) {
+            showToast("Tap 1. START CAMERA & AUDIO first.");
+            return;
+          }
+          recordingLabel = label;
+          recordingRemaining = 15;
+        });
+        row.querySelector(".del-btn").addEventListener("click", () => {
+          deleteLabelFromDB(label);
+        });
+        phraseListEl.appendChild(row);
+      }
+    }
+
+    addPhraseBtn.addEventListener("click", async () => {
+      const p = newPhraseInput.value.trim().toUpperCase();
+      if (!p) return;
+      if (!signDataset[p]) {
+        signDataset[p] = [];
+        await ensureLabelStored(p);
+        renderPhraseList();
+      }
+      newPhraseInput.value = "";
+    });
+
+    exportJsonBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(signDataset)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "humanoid-sign-bridge-backup.json";
+      a.click();
+    });
+
+    importJsonInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          for (const [lbl, arr] of Object.entries(parsed)) {
+            if (!signDataset[lbl]) signDataset[lbl] = [];
+            await ensureLabelStored(lbl);
+            for (const seq of arr) {
+              await appendSampleToDB(lbl, seq);
+            }
+          }
+          renderPhraseList();
+          showToast("Backup JSON restored to IndexedDB.");
+        } catch {
+          showToast("Invalid JSON backup file.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Two-step confirmation without browser confirm() dialog
+    let resetArmed = false;
+    let resetTimeout = null;
+    resetDataBtn.addEventListener("click", async () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        resetDataBtn.textContent = "CONFIRM?";
+        showToast("Tap CONFIRM? within 3 seconds to erase all samples.");
+        resetTimeout = setTimeout(() => {
+          resetArmed = false;
+          resetDataBtn.textContent = "RESET";
+        }, 3000);
+      } else {
+        clearTimeout(resetTimeout);
+        resetArmed = false;
+        resetDataBtn.textContent = "RESET";
+        await clearAllSamplesInDB();
+      }
+    });
+
+    // Boot Sequence
+    window.addEventListener("load", () => {
+      renderPhraseList();
+      updateTotalSampleCount();
+      loadAllFromDB();
+      loadVisionModels();
+      drawHumanoidLoop();
+      enqueueAvatarSentence("How are you");
+    });
+  </script>
+</body>
+</html>
